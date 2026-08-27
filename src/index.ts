@@ -3,8 +3,10 @@ import { drizzle } from 'drizzle-orm/d1'
 import { user } from './db/schema'
 import { eq } from 'drizzle-orm'
 import { sign } from 'hono/jwt'
-import { AppEnv, authMiddleware } from './middleware'
+import { authMiddleware } from './middleware'
 import {hash, compare} from 'bcrypt-ts'
+import { Action, AppEnv } from './types'
+
 
 const app = new Hono<AppEnv>()
 
@@ -15,7 +17,6 @@ app.get('/health', (c) => {
 app.post('/user', async (c) => {
   try {
     const { name, age, email, password } = await c.req.json()
-
     if (!name || !email || !password || !age) {
       return c.json({ error: 'Name, age, email, and password are required' }, 400)
     }
@@ -28,6 +29,7 @@ app.post('/user', async (c) => {
       .limit(1)
 
     if (existing.length > 0) {
+      
       return c.json({ error: 'This email is already registered' }, 400)
     }
 
@@ -39,6 +41,7 @@ app.post('/user', async (c) => {
       email,
       password: hashedPassword
     })
+
     return c.json({
       message: 'User created successfully',
       user: {
@@ -54,7 +57,7 @@ app.post('/user', async (c) => {
 
 app.post('/login', async (c) => {
   try {
-    const { email, password } = await c.req.json()
+    const { email, password , ip} = await c.req.json()
 
     if (!email || !password) {
       return c.json({ error: 'Email and password are required' }, 400)
@@ -72,11 +75,20 @@ app.post('/login', async (c) => {
     if (!foundUser) {
       return c.json({ error: 'Invalid email or password' }, 401)
     }
-
+    let userAction : Action = "USER_LOGIN"
     const isPasswordValid = await compare(password, foundUser.password)
     if (!isPasswordValid) {
+      userAction = "LOGIN_FAILED"
       return c.json({ error: 'Invalid email or password' }, 401)
     }
+
+    c.executionCtx.waitUntil(
+      c.env.AUDIT_SERVICE.logEvent({
+        userId: foundUser.id,
+        action: userAction,
+        ip: ip? ip : '127.0.0.1'
+      })
+    )
 
     const token = await sign(
       {
@@ -86,6 +98,8 @@ app.post('/login', async (c) => {
       },
       c.env.SECRET_KEY
     )
+
+    c.env.EV_TOKEN.put(`PAYLOAD:${token}`, JSON.stringify({email: foundUser.email, id: foundUser.id}), {expirationTtl: 3600})
 
     return c.json({
       message: 'Login successful',
@@ -108,6 +122,8 @@ app.get('/users', authMiddleware, async (c) => {
     return c.json({ error: 'Something went wrong' }, 500)
   }
 })
+
+
 
 
 app.notFound((c) => {

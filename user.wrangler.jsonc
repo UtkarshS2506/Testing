@@ -1,0 +1,27 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "testing-app",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-08-25",
+	"d1_databases": [
+		{
+			"binding": "my_local_db",
+			"database_name": "my-local-db",
+			"database_id": "854beab2-0757-4c3d-b58c-05f2ab41e982",
+			"migrations_dir": "./drizzle",
+			"migrations_pattern": "drizzle/*/migration.sql"
+		}
+	],
+	"services": [
+		{
+			"binding": "AUDIT_SERVICE",
+			"service": "audit-worker"
+		}
+	],
+	"kv_namespaces": [
+		{
+			"binding": "EV_TOKEN",
+			"id": "testingKVNamespaces"
+		}
+	]
+}

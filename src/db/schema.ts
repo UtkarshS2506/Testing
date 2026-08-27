@@ -8,5 +8,14 @@ export const user = sqliteTable('user', {
   password: text('password', { length: 255 }).notNull()
 })
 
+export const audit = sqliteTable('audit_logs',{
+  id: integer('id',{mode:'number'}).primaryKey({autoIncrement: true}),
+  userId: integer('user_id').notNull(),
+  ip: text('ip_address'),
+  action: text('action').notNull()
+})
+
 export type User = typeof user.$inferSelect
 export type NewUser = typeof user.$inferInsert
+export type AuditLog = typeof audit.$inferSelect
+export type NewAuditLog = typeof audit.$inferInsert
